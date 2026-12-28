@@ -8,16 +8,19 @@ import android.view.inputmethod.EditorInfo
 class ErgoLInputMethod : InputMethodService() {
     private val composer = ErgoLComposer()
     private val consumedKeys = mutableSetOf<Pair<Int, Int>>()
+    private val shortcutKeys = mutableMapOf<Pair<Int, Int>, Int>()
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         composer.reset()
         consumedKeys.clear()
+        shortcutKeys.clear()
     }
 
     override fun onFinishInput() {
         composer.reset()
         consumedKeys.clear()
+        shortcutKeys.clear()
         super.onFinishInput()
     }
 
@@ -29,6 +32,23 @@ class ErgoLInputMethod : InputMethodService() {
         fun consume(): Boolean {
             consumedKeys.add(key)
             return true
+        }
+
+        // Ctrl shortcuts: send the Ergo-L letter of the physical key.
+        if (event.isCtrlPressed && !event.isMetaPressed) {
+            val letter = fromScanCode(event.scanCode)
+                ?.let { ErgoLKeymap.resolve(it, false, false).first }
+                ?.singleOrNull()
+            if (letter != null && letter in 'a'..'z') {
+                val target = KeyEvent.KEYCODE_A + (letter - 'a')
+                val connection = currentInputConnection
+                if (connection != null) {
+                    composer.reset()
+                    connection.sendKeyEvent(withKeyCode(event, target))
+                    shortcutKeys[key] = target
+                    return true
+                }
+            }
         }
 
         if (event.isCtrlPressed || event.isMetaPressed || event.isSymPressed ||
@@ -70,9 +90,18 @@ class ErgoLInputMethod : InputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        val target = shortcutKeys.remove(event.deviceId to keyCode)
+        if (target != null) {
+            currentInputConnection?.sendKeyEvent(withKeyCode(event, target))
+            return true
+        }
         if (consumedKeys.remove(event.deviceId to keyCode)) return true
         return super.onKeyUp(keyCode, event)
     }
+
+    private fun withKeyCode(event: KeyEvent, code: Int) = KeyEvent(
+        event.downTime, event.eventTime, event.action, code, event.repeatCount,
+        event.metaState, event.deviceId, 0, event.flags, event.source)
 
     /** Linux scan code to the key code of the same position on a US QWERTY board. */
     private fun fromScanCode(scan: Int): Int? = when (scan) {
