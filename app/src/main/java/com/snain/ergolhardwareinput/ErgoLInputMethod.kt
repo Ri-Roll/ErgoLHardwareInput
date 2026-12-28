@@ -46,11 +46,13 @@ class ErgoLInputMethod : InputMethodService() {
         }
 
         val altGr = event.metaState and KeyEvent.META_ALT_RIGHT_ON != 0
-        val base = ErgoLKeymap.resolve(keyCode, false, false).first
+        // Physical key position, whatever layout Android applies (AZERTY, etc.).
+        val physical = fromScanCode(event.scanCode) ?: keyCode
+        val base = ErgoLKeymap.resolve(physical, false, false).first
         val alphabetic = base?.singleOrNull()?.isLetter() == true
         val shift = if (!altGr && alphabetic && event.isCapsLockOn)
             !event.isShiftPressed else event.isShiftPressed
-        val (value, isDead) = ErgoLKeymap.resolve(keyCode, shift, altGr)
+        val (value, isDead) = ErgoLKeymap.resolve(physical, shift, altGr)
 
         if (value == null) {
             composer.reset()
@@ -70,5 +72,31 @@ class ErgoLInputMethod : InputMethodService() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (consumedKeys.remove(event.deviceId to keyCode)) return true
         return super.onKeyUp(keyCode, event)
+    }
+
+    /** Linux scan code to the key code of the same position on a US QWERTY board. */
+    private fun fromScanCode(scan: Int): Int? = when (scan) {
+        in 2..10 -> KeyEvent.KEYCODE_1 + (scan - 2)
+        11 -> KeyEvent.KEYCODE_0
+        12 -> KeyEvent.KEYCODE_MINUS
+        13 -> KeyEvent.KEYCODE_EQUALS
+        in 16..27 -> ROW_TOP[scan - 16]
+        in 30..41 -> ROW_HOME[scan - 30]
+        43 -> KeyEvent.KEYCODE_BACKSLASH
+        in 44..53 -> ROW_BOTTOM[scan - 44]
+        57 -> KeyEvent.KEYCODE_SPACE
+        else -> null
+    }
+
+    private companion object {
+        val ROW_TOP = with(KeyEvent) { intArrayOf(
+            KEYCODE_Q, KEYCODE_W, KEYCODE_E, KEYCODE_R, KEYCODE_T, KEYCODE_Y, KEYCODE_U,
+            KEYCODE_I, KEYCODE_O, KEYCODE_P, KEYCODE_LEFT_BRACKET, KEYCODE_RIGHT_BRACKET) }
+        val ROW_HOME = with(KeyEvent) { intArrayOf(
+            KEYCODE_A, KEYCODE_S, KEYCODE_D, KEYCODE_F, KEYCODE_G, KEYCODE_H, KEYCODE_J,
+            KEYCODE_K, KEYCODE_L, KEYCODE_SEMICOLON, KEYCODE_APOSTROPHE, KEYCODE_GRAVE) }
+        val ROW_BOTTOM = with(KeyEvent) { intArrayOf(
+            KEYCODE_Z, KEYCODE_X, KEYCODE_C, KEYCODE_V, KEYCODE_B, KEYCODE_N, KEYCODE_M,
+            KEYCODE_COMMA, KEYCODE_PERIOD, KEYCODE_SLASH) }
     }
 }
