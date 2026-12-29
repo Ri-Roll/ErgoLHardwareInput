@@ -1,0 +1,33 @@
+type OVERLAY
+
+# Ergo-L : position physique -> touche
+map key 16 Q
+map key 17 C
+map key 18 O
+map key 19 P
+map key 20 W
+map key 21 J
+map key 22 M
+map key 23 D
+map key 24 SEMICOLON
+map key 25 Y
+map key 30 A
+map key 31 S
+map key 32 E
+map key 33 N
+map key 34 F
+map key 35 L
+map key 36 R
+map key 37 T
+map key 38 I
+map key 39 U
+map key 44 Z
+map key 45 X
+map key 46 MINUS
+map key 47 V
+map key 48 B
+map key 49 PERIOD
+map key 50 H
+map key 51 G
+map key 52 COMMA
+map key 53 K
